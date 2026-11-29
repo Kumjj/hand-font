@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+prototype/database.db
+.ipynb_checkpoints/
+*.key
+*.pem
+ORACLE_HANDOFF.md
+ai_venv/
+unimernet_tiny/
+*.pt
+*.pth
+발표_구성안.md
+how to do.md
+
