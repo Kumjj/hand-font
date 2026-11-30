@@ -362,7 +362,8 @@ def boxes_overlap(box_a, box_b):
         return False
     inter = (ix2 - ix1) * (iy2 - iy1)
     area_a = max(1, (ax2 - ax1) * (ay2 - ay1))
-    return (inter / area_a) > 0.35
+    area_b = max(1, (bx2 - bx1) * (by2 - by1))
+    return (inter / min(area_a, area_b)) > 0.35
 
 
 def read_math_latex(crop_img):
