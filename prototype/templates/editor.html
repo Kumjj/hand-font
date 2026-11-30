@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>노트 편집 - HanD Font</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-    <link rel="stylesheet" href="/static/style.css?v=13">
+    <link rel="stylesheet" href="/static/style.css?v=14">
 </head>
 <body>
     <header class="topbar">
@@ -102,7 +102,16 @@
         </section>
     </main>
 
+    <div id="ai-preview-card" class="upload-preview-card hidden">
+        <div class="upload-preview-header">
+            <span>올린 이미지</span>
+            <button type="button" id="ai-preview-close" class="upload-preview-close">×</button>
+        </div>
+        <img id="ai-preview-img" class="upload-preview-img" alt="업로드 이미지 미리보기">
+        <div id="ai-preview-name" class="upload-preview-name"></div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-    <script src="/static/script.js?v=13"></script>
+    <script src="/static/script.js?v=14"></script>
 </body>
 </html>

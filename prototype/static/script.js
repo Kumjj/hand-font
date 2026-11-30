@@ -651,6 +651,26 @@ if (currentPage === "editor") {
 
     const aiBtn = document.getElementById("ai-placeholder-btn");
     const aiInput = document.getElementById("ai-image-input");
+    const aiPreviewCard = document.getElementById("ai-preview-card");
+    const aiPreviewImg = document.getElementById("ai-preview-img");
+    const aiPreviewName = document.getElementById("ai-preview-name");
+    const aiPreviewClose = document.getElementById("ai-preview-close");
+    let aiPreviewUrl = null;
+    let aiPreviewTimer = null;
+
+    function hideAiPreview() {
+        if (aiPreviewTimer) {
+            clearTimeout(aiPreviewTimer);
+            aiPreviewTimer = null;
+        }
+        aiPreviewCard.classList.add("hidden");
+        if (aiPreviewUrl) {
+            URL.revokeObjectURL(aiPreviewUrl);
+            aiPreviewUrl = null;
+        }
+    }
+
+    aiPreviewClose.onclick = hideAiPreview;
 
     aiBtn.onclick = () => {
         aiInput.click();
@@ -659,6 +679,12 @@ if (currentPage === "editor") {
     aiInput.onchange = async () => {
         const file = aiInput.files[0];
         if (!file) return;
+        hideAiPreview();
+        aiPreviewUrl = URL.createObjectURL(file);
+        aiPreviewImg.src = aiPreviewUrl;
+        aiPreviewName.textContent = file.name;
+        aiPreviewCard.classList.remove("hidden");
+
         const formData = new FormData();
         formData.append("file", file);
         showMessage(msgEl, "AI가 필기 이미지를 분석 중입니다...");
@@ -694,6 +720,7 @@ if (currentPage === "editor") {
             aiProgressWrap.classList.add("hidden");
             showMessage(msgEl, err.message, true);
         }
+        aiPreviewTimer = setTimeout(hideAiPreview, 6000);
         aiInput.value = "";
     };
 
