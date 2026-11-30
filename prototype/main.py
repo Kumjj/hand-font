@@ -324,8 +324,12 @@ def get_math_model():
     global math_model, math_processor
     if math_model is not None and math_processor is not None:
         return math_model, math_processor
-    model_dir = os.path.join(os.path.dirname(BASE_DIR), "unimernet_tiny")
-    weight_path = os.path.join(model_dir, "unimernet_tiny.pth")
+    root = os.path.dirname(BASE_DIR)
+    model_dir = os.path.join(root, "unimernet_base")
+    weight_path = os.path.join(model_dir, "pytorch_model.pth")
+    if not os.path.exists(weight_path):
+        model_dir = os.path.join(root, "unimernet_tiny")
+        weight_path = os.path.join(model_dir, "unimernet_tiny.pth")
     if not os.path.exists(weight_path):
         return None, None
     from omegaconf import OmegaConf
@@ -347,6 +351,18 @@ def get_math_model():
     math_model.eval()
     math_processor = load_processor("formula_image_eval", OmegaConf.create({"image_size": [192, 672]}))
     return math_model, math_processor
+
+
+def boxes_overlap(box_a, box_b):
+    ax1, ay1, ax2, ay2 = box_a
+    bx1, by1, bx2, by2 = box_b
+    ix1, iy1 = max(ax1, bx1), max(ay1, by1)
+    ix2, iy2 = min(ax2, bx2), min(ay2, by2)
+    if ix2 <= ix1 or iy2 <= iy1:
+        return False
+    inter = (ix2 - ix1) * (iy2 - iy1)
+    area_a = max(1, (ax2 - ax1) * (ay2 - ay1))
+    return (inter / area_a) > 0.35
 
 
 def read_math_latex(crop_img):
@@ -403,6 +419,7 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
     padded = cv2.copyMakeBorder(img, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=(255, 255, 255))
 
     blocks = []
+    ocr_boxes = []
     ts = int(datetime.now().timestamp())
 
     ocr_results = ocr.predict(padded)
@@ -416,8 +433,9 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
             x1, y1, x2, y2 = [int(v) - pad for v in boxes[i]]
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(sw, x2), min(sh, y2)
+            ocr_boxes.append((x1, y1, x2, y2))
             has_korean = any("가" <= ch <= "힣" for ch in content)
-            is_math = (not has_korean) and any(ch in content for ch in ["=", "^", "\\", "/"])
+            is_math = (not has_korean) and any(ch in content for ch in ["=", "^", "\\", "/", "+"])
             block_type = "math" if is_math else "text"
             if is_math:
                 px1, py1 = max(0, x1 - 6), max(0, y1 - 6)
@@ -446,22 +464,43 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
         for box in yolo_results[0].boxes:
             cls_id = int(box.cls[0])
             cls_name = yolo.names.get(cls_id, "")
-            if cls_name != "도형":
-                continue
             x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(sw, x2), min(sh, y2)
-            blocks.append(
-                {
-                    "id": f"shape_{len(blocks)}_{ts}",
-                    "type": "image",
-                    "content": "도형",
-                    "x": round(x1 / sw, 3),
-                    "y": round(y1 / sh, 3),
-                    "width": round(max(0.08, (x2 - x1) / sw), 3),
-                    "height": round(max(0.05, (y2 - y1) / sh), 3),
-                    "zIndex": len(blocks) + 1,
-                }
-            )
+            if cls_name == "도형":
+                blocks.append(
+                    {
+                        "id": f"shape_{len(blocks)}_{ts}",
+                        "type": "image",
+                        "content": "도형",
+                        "x": round(x1 / sw, 3),
+                        "y": round(y1 / sh, 3),
+                        "width": round(max(0.08, (x2 - x1) / sw), 3),
+                        "height": round(max(0.05, (y2 - y1) / sh), 3),
+                        "zIndex": len(blocks) + 1,
+                    }
+                )
+            elif cls_name == "수식/텍스트":
+                if any(boxes_overlap((x1, y1, x2, y2), ob) for ob in ocr_boxes):
+                    continue
+                px1, py1 = max(0, x1 - 6), max(0, y1 - 6)
+                px2, py2 = min(sw, x2 + 6), min(sh, y2 + 6)
+                try:
+                    latex = read_math_latex(img[py1:py2, px1:px2])
+                except Exception:
+                    latex = ""
+                if latex:
+                    blocks.append(
+                        {
+                            "id": f"yolo_math_{len(blocks)}_{ts}",
+                            "type": "math",
+                            "content": latex,
+                            "x": round(x1 / sw, 3),
+                            "y": round(y1 / sh, 3),
+                            "width": round(max(0.08, (x2 - x1) / sw), 3),
+                            "height": round(max(0.05, (y2 - y1) / sh), 3),
+                            "zIndex": len(blocks) + 1,
+                        }
+                    )
 
     return {"blocks": blocks}

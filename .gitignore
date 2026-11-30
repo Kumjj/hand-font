@@ -7,8 +7,10 @@ prototype/database.db
 ORACLE_HANDOFF.md
 ai_venv/
 unimernet_tiny/
+unimernet_base/
 *.pt
 *.pth
 발표_구성안.md
+발표_대본.md
 how to do.md
 
