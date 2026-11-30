@@ -416,8 +416,8 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
 
     h, w = img.shape[:2]
     scale = 1.0
-    if max(h, w) > 1100:
-        scale = 1000.0 / max(h, w)
+    if max(h, w) > 1800:
+        scale = 1800.0 / max(h, w)
         img = cv2.resize(img, (int(w * scale), int(h * scale)))
     sh, sw = img.shape[:2]
     y_denom = max(sh, int(sw * 0.75))
@@ -429,7 +429,7 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
     raw_text_items = []
     ts = int(datetime.now().timestamp())
 
-    ocr_results = ocr.predict(padded)
+    ocr_results = ocr.predict(padded, text_det_thresh=0.2, text_det_box_thresh=0.3)
     for item in ocr_results:
         texts = item.get("rec_texts", [])
         boxes = item.get("rec_boxes", [])
