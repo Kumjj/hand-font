@@ -316,6 +316,7 @@ def get_ai_models():
             enable_mkldnn=False,
             use_doc_orientation_classify=False,
             use_doc_unwarping=False,
+            use_textline_orientation=False,
         )
     return yolo_model, ocr_model
 
@@ -363,7 +364,7 @@ def boxes_overlap(box_a, box_b):
     inter = (ix2 - ix1) * (iy2 - iy1)
     area_a = max(1, (ax2 - ax1) * (ay2 - ay1))
     area_b = max(1, (bx2 - bx1) * (by2 - by1))
-    return (inter / min(area_a, area_b)) > 0.35
+    return (inter / min(area_a, area_b)) > 0.15
 
 
 def read_math_latex(crop_img):
