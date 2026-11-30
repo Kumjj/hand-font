@@ -411,17 +411,22 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
     if img is None:
         return err("이미지 파일을 읽을 수 없습니다.", 400)
 
+    if float(np.mean(img)) < 127.0:
+        img = cv2.bitwise_not(img)
+
     h, w = img.shape[:2]
     scale = 1.0
     if max(h, w) > 1100:
         scale = 1000.0 / max(h, w)
         img = cv2.resize(img, (int(w * scale), int(h * scale)))
     sh, sw = img.shape[:2]
+    y_denom = max(sh, int(sw * 0.75))
     pad = 50
     padded = cv2.copyMakeBorder(img, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=(255, 255, 255))
 
     blocks = []
     ocr_boxes = []
+    raw_text_items = []
     ts = int(datetime.now().timestamp())
 
     ocr_results = ocr.predict(padded)
@@ -440,7 +445,6 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
             ocr_boxes.append((x1, y1, x2, y2))
             has_korean = any("가" <= ch <= "힣" for ch in content)
             is_math = (not has_korean) and any(ch in content for ch in ["=", "^", "\\", "/", "+"])
-            block_type = "math" if is_math else "text"
             if is_math:
                 px1, py1 = max(0, x1 - 6), max(0, y1 - 6)
                 px2, py2 = min(sw, x2 + 6), min(sh, y2 + 6)
@@ -450,16 +454,74 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
                         content = latex
                 except Exception:
                     pass
+                blocks.append(
+                    {
+                        "id": f"ocr_{len(blocks)}_{ts}",
+                        "type": "math",
+                        "content": content,
+                        "confidence": round(score, 2),
+                        "x": round(min(0.88, x1 / sw), 3),
+                        "y": round(min(0.92, y1 / y_denom), 3),
+                        "width": round(max(0.08, (x2 - x1) / sw), 3),
+                        "height": round(max(0.05, (y2 - y1) / y_denom), 3),
+                        "zIndex": len(blocks) + 1,
+                    }
+                )
+            else:
+                raw_text_items.append(
+                    {
+                        "x1": x1,
+                        "y1": y1,
+                        "x2": x2,
+                        "y2": y2,
+                        "content": content,
+                        "score": score,
+                    }
+                )
+
+    raw_text_items.sort(key=lambda b: ((b["y1"] + b["y2"]) / 2, b["x1"]))
+    lines = []
+    for item in raw_text_items:
+        cy = (item["y1"] + item["y2"]) / 2
+        ih = max(1, item["y2"] - item["y1"])
+        placed = False
+        for line in lines:
+            lcy = sum((x["y1"] + x["y2"]) / 2 for x in line) / len(line)
+            lh = sum(max(1, x["y2"] - x["y1"]) for x in line) / len(line)
+            if abs(cy - lcy) <= max(min(ih, lh) * 0.65, 16):
+                line.append(item)
+                placed = True
+                break
+        if not placed:
+            lines.append([item])
+
+    for line in lines:
+        line.sort(key=lambda b: b["x1"])
+        merged = [line[0]]
+        for item in line[1:]:
+            prev = merged[-1]
+            lh = max(prev["y2"] - prev["y1"], item["y2"] - item["y1"], 1)
+            gap = item["x1"] - prev["x2"]
+            if gap <= max(lh * 1.8, sw * 0.08):
+                prev["x1"] = min(prev["x1"], item["x1"])
+                prev["y1"] = min(prev["y1"], item["y1"])
+                prev["x2"] = max(prev["x2"], item["x2"])
+                prev["y2"] = max(prev["y2"], item["y2"])
+                prev["content"] = prev["content"] + " " + item["content"]
+                prev["score"] = min(prev["score"], item["score"])
+            else:
+                merged.append(item)
+        for m in merged:
             blocks.append(
                 {
                     "id": f"ocr_{len(blocks)}_{ts}",
-                    "type": block_type,
-                    "content": content,
-                    "confidence": round(score, 2),
-                    "x": round(x1 / sw, 3),
-                    "y": round(y1 / sh, 3),
-                    "width": round(max(0.08, (x2 - x1) / sw), 3),
-                    "height": round(max(0.05, (y2 - y1) / sh), 3),
+                    "type": "text",
+                    "content": m["content"],
+                    "confidence": round(m["score"], 2),
+                    "x": round(min(0.88, m["x1"] / sw), 3),
+                    "y": round(min(0.92, m["y1"] / y_denom), 3),
+                    "width": round(max(0.08, (m["x2"] - m["x1"]) / sw), 3),
+                    "height": round(max(0.05, (m["y2"] - m["y1"]) / y_denom), 3),
                     "zIndex": len(blocks) + 1,
                 }
             )
@@ -480,10 +542,10 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
                         "type": "image",
                         "content": "도형",
                         "confidence": round(conf, 2),
-                        "x": round(x1 / sw, 3),
-                        "y": round(y1 / sh, 3),
+                        "x": round(min(0.88, x1 / sw), 3),
+                        "y": round(min(0.92, y1 / y_denom), 3),
                         "width": round(max(0.08, (x2 - x1) / sw), 3),
-                        "height": round(max(0.05, (y2 - y1) / sh), 3),
+                        "height": round(max(0.05, (y2 - y1) / y_denom), 3),
                         "zIndex": len(blocks) + 1,
                     }
                 )
@@ -503,10 +565,10 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
                             "type": "math",
                             "content": latex,
                             "confidence": round(conf, 2),
-                            "x": round(x1 / sw, 3),
-                            "y": round(y1 / sh, 3),
+                            "x": round(min(0.88, x1 / sw), 3),
+                            "y": round(min(0.92, y1 / y_denom), 3),
                             "width": round(max(0.08, (x2 - x1) / sw), 3),
-                            "height": round(max(0.05, (y2 - y1) / sh), 3),
+                            "height": round(max(0.05, (y2 - y1) / y_denom), 3),
                             "zIndex": len(blocks) + 1,
                         }
                     )
