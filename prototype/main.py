@@ -428,10 +428,12 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
     for item in ocr_results:
         texts = item.get("rec_texts", [])
         boxes = item.get("rec_boxes", [])
+        scores = item.get("rec_scores", [])
         for i, text in enumerate(texts):
             content = str(text).strip()
             if not content or i >= len(boxes):
                 continue
+            score = float(scores[i]) if i < len(scores) else 0.0
             x1, y1, x2, y2 = [int(v) - pad for v in boxes[i]]
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(sw, x2), min(sh, y2)
@@ -453,6 +455,7 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
                     "id": f"ocr_{len(blocks)}_{ts}",
                     "type": block_type,
                     "content": content,
+                    "confidence": round(score, 2),
                     "x": round(x1 / sw, 3),
                     "y": round(y1 / sh, 3),
                     "width": round(max(0.08, (x2 - x1) / sw), 3),
@@ -466,6 +469,7 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
         for box in yolo_results[0].boxes:
             cls_id = int(box.cls[0])
             cls_name = yolo.names.get(cls_id, "")
+            conf = float(box.conf[0])
             x1, y1, x2, y2 = [int(v) for v in box.xyxy[0].tolist()]
             x1, y1 = max(0, x1), max(0, y1)
             x2, y2 = min(sw, x2), min(sh, y2)
@@ -475,6 +479,7 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
                         "id": f"shape_{len(blocks)}_{ts}",
                         "type": "image",
                         "content": "도형",
+                        "confidence": round(conf, 2),
                         "x": round(x1 / sw, 3),
                         "y": round(y1 / sh, 3),
                         "width": round(max(0.08, (x2 - x1) / sw), 3),
@@ -497,6 +502,7 @@ async def api_analyze_image(request: Request, file: UploadFile = File(...)):
                             "id": f"yolo_math_{len(blocks)}_{ts}",
                             "type": "math",
                             "content": latex,
+                            "confidence": round(conf, 2),
                             "x": round(x1 / sw, 3),
                             "y": round(y1 / sh, 3),
                             "width": round(max(0.08, (x2 - x1) / sw), 3),

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>노트 편집 - HanD Font</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-    <link rel="stylesheet" href="/static/style.css?v=7">
+    <link rel="stylesheet" href="/static/style.css?v=13">
 </head>
 <body>
     <header class="topbar">
@@ -37,6 +37,10 @@
                 <input type="file" id="ai-image-input" accept="image/*" class="hidden">
             </div>
             <p id="editor-message" class="message"></p>
+            <div id="ai-progress-wrap" class="gauge-wrap hidden">
+                <div class="gauge-label"><span>AI 분석 진행률</span><span id="ai-progress-text">0%</span></div>
+                <div class="gauge-track"><div id="ai-progress-fill" class="gauge-fill"></div></div>
+            </div>
         </section>
 
         <section class="editor-workspace">
@@ -66,6 +70,10 @@
                         <label>Y (0~1) <input type="number" id="prop-y" step="0.01" min="0" max="1"></label>
                     </div>
                     <label>레이어 (zIndex) <input type="number" id="prop-z" step="1" min="1"></label>
+                    <div id="prop-conf-wrap" class="gauge-wrap hidden">
+                        <div class="gauge-label"><span>AI 인식 신뢰도</span><span id="prop-conf-text">0%</span></div>
+                        <div class="gauge-track"><div id="prop-conf-fill" class="gauge-fill"></div></div>
+                    </div>
                     <button type="button" id="delete-block-btn" class="btn btn-danger">선택 블록 삭제</button>
                 </div>
             </div>
@@ -95,6 +103,6 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-    <script src="/static/script.js?v=12"></script>
+    <script src="/static/script.js?v=13"></script>
 </body>
 </html>

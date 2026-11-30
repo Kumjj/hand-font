@@ -314,6 +314,12 @@ if (currentPage === "editor") {
     const propX = document.getElementById("prop-x");
     const propY = document.getElementById("prop-y");
     const propZ = document.getElementById("prop-z");
+    const propConfWrap = document.getElementById("prop-conf-wrap");
+    const propConfText = document.getElementById("prop-conf-text");
+    const propConfFill = document.getElementById("prop-conf-fill");
+    const aiProgressWrap = document.getElementById("ai-progress-wrap");
+    const aiProgressText = document.getElementById("ai-progress-text");
+    const aiProgressFill = document.getElementById("ai-progress-fill");
 
     let docData = { title: "", subject: "", page: { width: 210, height: 297, unit: "mm" }, blocks: [] };
     let selectedIds = [];
@@ -376,6 +382,14 @@ if (currentPage === "editor") {
         propX.value = block.x ?? 0.1;
         propY.value = block.y ?? 0.1;
         propZ.value = block.zIndex ?? 1;
+        if (typeof block.confidence === "number") {
+            const pct = Math.round(block.confidence * 100);
+            propConfWrap.classList.remove("hidden");
+            propConfText.textContent = pct + "%";
+            propConfFill.style.width = pct + "%";
+        } else {
+            propConfWrap.classList.add("hidden");
+        }
     }
 
     function renderCanvas() {
@@ -648,12 +662,26 @@ if (currentPage === "editor") {
         const formData = new FormData();
         formData.append("file", file);
         showMessage(msgEl, "AI가 필기 이미지를 분석 중입니다...");
+        aiProgressWrap.classList.remove("hidden");
+        let pct = 15;
+        aiProgressText.textContent = pct + "%";
+        aiProgressFill.style.width = pct + "%";
+        const timer = setInterval(() => {
+            if (pct < 90) {
+                pct += 10;
+                aiProgressText.textContent = pct + "%";
+                aiProgressFill.style.width = pct + "%";
+            }
+        }, 400);
         try {
             const response = await fetch("/api/analyze", { method: "POST", body: formData });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 throw new Error(data.detail || "분석 중 오류가 발생했습니다.");
             }
+            clearInterval(timer);
+            aiProgressText.textContent = "100%";
+            aiProgressFill.style.width = "100%";
             const newBlocks = data.blocks || [];
             for (const b of newBlocks) {
                 docData.blocks.push(b);
@@ -662,6 +690,8 @@ if (currentPage === "editor") {
             renderCanvas();
             showMessage(msgEl, `AI 분석 완료: ${newBlocks.length}개 블록이 추가되었습니다.`);
         } catch (err) {
+            clearInterval(timer);
+            aiProgressWrap.classList.add("hidden");
             showMessage(msgEl, err.message, true);
         }
         aiInput.value = "";
